@@ -469,21 +469,12 @@ func (groupType) LogicalType() *format.LogicalType { return nil }
 func (groupType) ConvertedType() *deprecated.ConvertedType { return nil }
 
 func nodeOf(col Column, optional bool) parquet.Node {
-	// Debug logging for timestamp/date columns
-	if col.Name == "starttime" || col.Name == "endtime" || col.Name == "ApptDt" {
-		g.Warn("nodeOf: column %s, Type: %s, GoType: %v, IsDatetime: %v, IsDate: %v",
-			col.Name, col.Type, col.GoType(), col.IsDatetime(), col.IsDate())
-	}
-
 	switch col.GoType() {
 	case reflect.TypeOf(deprecated.Int96{}):
 		return newNode(parquet.Leaf(parquet.Int96Type), optional)
 	case reflect.TypeOf(uuid.UUID{}):
 		return newNode(parquet.UUID(), optional)
 	case reflect.TypeOf(time.Time{}):
-		if col.Name == "starttime" || col.Name == "endtime" || col.Name == "ApptDt" {
-			g.Warn("nodeOf: column %s is time.Time, creating timestamp node", col.Name)
-		}
 		node := parquet.Timestamp(parquet.Nanosecond)
 		switch col.DbPrecision {
 		case 1, 2, 3:

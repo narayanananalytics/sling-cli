@@ -67,6 +67,8 @@ require (
 	github.com/pkg/sftp v1.13.9
 	github.com/prometheus/client_golang v1.20.5
 	github.com/prometheus/common v0.55.0
+	github.com/psanford/sqlite3vfs v0.0.0-20251127171934-4e34e03a991a
+	github.com/psanford/sqlite3vfshttp v0.0.0-20230409054408-6eccb673c1d1
 	github.com/rs/zerolog v1.34.0
 	github.com/samber/lo v1.39.0
 	github.com/segmentio/ksuid v1.0.4
@@ -238,6 +240,7 @@ require (
 	github.com/power-devops/perfstat v0.0.0-20210106213030-5aafc221ea8c // indirect
 	github.com/prometheus/client_model v0.6.1 // indirect
 	github.com/prometheus/procfs v0.15.1 // indirect
+	github.com/psanford/httpreadat v0.0.0-20230409005540-005e63deadeb // indirect
 	github.com/pterm/pterm v0.12.81 // indirect
 	github.com/puzpuzpuz/xsync/v3 v3.5.1 // indirect
 	github.com/richardlehane/mscfb v1.0.4 // indirect

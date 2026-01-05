@@ -86,11 +86,16 @@ type IntegerValue struct {
 }
 
 func (v IntegerValue) CalculationValue() interface{} {
-	// Convert to time.Time for DATE fields
-	if v.FieldType == "DATE" {
+	// Convert to time.Time for DATE/TIMESTAMP fields
+	switch v.FieldType {
+	case "DATE":
 		return intToDate(v.Value)
+	case "TIMESTAMP":
+		// Timestamps at midnight may be stored as integers
+		return intToDate(v.Value)
+	default:
+		return int64(v.Value)
 	}
-	return int64(v.Value)
 }
 
 // DoubleValue represents a double value
@@ -102,6 +107,8 @@ type DoubleValue struct {
 func (v DoubleValue) CalculationValue() interface{} {
 	// Convert based on field type
 	switch v.FieldType {
+	case "DATE":
+		return floatToDate(v.Value)
 	case "TIMESTAMP":
 		return floatToTimestamp(v.Value)
 	case "TIME":
@@ -130,11 +137,24 @@ type DualIntegerValue struct {
 }
 
 func (v DualIntegerValue) CalculationValue() interface{} {
-	// Convert to time.Time for DATE fields
-	if v.FieldType == "DATE" {
+	// For dual values, the StrValue often contains the authoritative date/time representation
+	switch v.FieldType {
+	case "DATE":
+		// Try parsing StrValue first as it's the display value
+		if t, err := parseQvdDateString(v.StrValue); err == nil {
+			return t
+		}
 		return intToDate(v.IntValue)
+	case "TIMESTAMP":
+		// Try parsing StrValue first
+		if t, err := parseQvdTimestampString(v.StrValue); err == nil {
+			return t
+		}
+		// Timestamps at midnight may be stored as integers
+		return intToDate(v.IntValue)
+	default:
+		return int64(v.IntValue)
 	}
-	return int64(v.IntValue)
 }
 
 // DualDoubleValue represents a dual double with both numeric and string representations
@@ -145,11 +165,28 @@ type DualDoubleValue struct {
 }
 
 func (v DualDoubleValue) CalculationValue() interface{} {
-	// Convert based on field type
+	// For dual values, the StrValue often contains the authoritative date/time representation
+	// The DblValue might be a different value (like a modified timestamp or record ID)
 	switch v.FieldType {
+	case "DATE":
+		// Try parsing StrValue first as it's the display value
+		if t, err := parseQvdDateString(v.StrValue); err == nil {
+			return t
+		}
+		// Fall back to converting DblValue
+		return floatToDate(v.DblValue)
 	case "TIMESTAMP":
+		// Try parsing StrValue first
+		if t, err := parseQvdTimestampString(v.StrValue); err == nil {
+			return t
+		}
+		// Fall back to converting DblValue
 		return floatToTimestamp(v.DblValue)
 	case "TIME":
+		// Try parsing StrValue first
+		if t, err := parseQvdTimeString(v.StrValue); err == nil {
+			return t
+		}
 		return floatToTime(v.DblValue)
 	case "INTERVAL":
 		// Return string representation for intervals
@@ -593,6 +630,13 @@ func intToDate(days int32) time.Time {
 	return baseDate.AddDate(0, 0, int(days))
 }
 
+// floatToDate converts Excel serial date to time.Time (date only, no time component)
+func floatToDate(serial float64) time.Time {
+	baseDate, _ := time.Parse("2006-01-02", qvdBaseDate)
+	days := int(serial) // Truncate to integer, discarding any time component
+	return baseDate.AddDate(0, 0, days)
+}
+
 // floatToTimestamp converts Excel serial date to time.Time
 func floatToTimestamp(serial float64) time.Time {
 	baseDate, _ := time.Parse("2006-01-02", qvdBaseDate)
@@ -629,4 +673,86 @@ func floatToInterval(fraction float64) string {
 	secs := seconds % 60
 
 	return fmt.Sprintf("%d %02d:%02d:%02d", days, hours, minutes, secs)
+}
+
+// parseQvdDateString parses a date string from QVD StrValue
+func parseQvdDateString(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, fmt.Errorf("empty string")
+	}
+
+	// Common QlikView date formats
+	formats := []string{
+		"2006-01-02",
+		"2006/01/02",
+		"01/02/2006",
+		"02/01/2006",
+		"Jan 2, 2006",
+		"2 Jan 2006",
+		"02-Jan-2006",
+		"20060102",
+	}
+
+	for _, format := range formats {
+		if t, err := time.Parse(format, s); err == nil {
+			return t, nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("unable to parse date: %s", s)
+}
+
+// parseQvdTimestampString parses a timestamp string from QVD StrValue
+func parseQvdTimestampString(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, fmt.Errorf("empty string")
+	}
+
+	// Common QlikView timestamp formats
+	formats := []string{
+		"2006-01-02 15:04:05",
+		"2006-01-02T15:04:05",
+		"2006-01-02 15:04:05.000",
+		"2006-01-02T15:04:05.000",
+		"2006/01/02 15:04:05",
+		"01/02/2006 15:04:05",
+		"02/01/2006 15:04:05",
+		"01/02/2006 3:04:05 PM",
+		"2006-01-02 15:04",
+		"2006-01-02T15:04",
+		time.RFC3339,
+	}
+
+	for _, format := range formats {
+		if t, err := time.Parse(format, s); err == nil {
+			return t, nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("unable to parse timestamp: %s", s)
+}
+
+// parseQvdTimeString parses a time string from QVD StrValue
+func parseQvdTimeString(s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, fmt.Errorf("empty string")
+	}
+
+	// Common QlikView time formats
+	formats := []string{
+		"15:04:05",
+		"15:04",
+		"3:04:05 PM",
+		"3:04 PM",
+		"15:04:05.000",
+	}
+
+	for _, format := range formats {
+		if t, err := time.Parse(format, s); err == nil {
+			// Return time with zero date
+			return time.Date(0, 1, 1, t.Hour(), t.Minute(), t.Second(), t.Nanosecond(), time.UTC), nil
+		}
+	}
+
+	return time.Time{}, fmt.Errorf("unable to parse time: %s", s)
 }

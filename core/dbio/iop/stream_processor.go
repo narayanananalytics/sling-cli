@@ -454,6 +454,10 @@ func (sp *StreamProcessor) indirect(a any) any {
 	for v.Kind() == reflect.Ptr && !v.IsNil() {
 		v = v.Elem()
 	}
+	// If we stopped because of a nil pointer, return nil instead of typed nil
+	if v.Kind() == reflect.Ptr && v.IsNil() {
+		return nil
+	}
 	return v.Interface()
 }
 
@@ -1151,9 +1155,16 @@ func (sp *StreamProcessor) CastToStringCSV(i int, val any, valType ...ColumnType
 	// Store typ for use in panic recovery
 	columnType := typ
 
-	switch {
-	case val == nil:
+	// Check for both nil and typed nil pointers early
+	if val == nil {
 		return sp.Config.NullAs
+	}
+	// Handle typed nil pointers (e.g., (*time.Time)(nil))
+	if rv := reflect.ValueOf(val); rv.Kind() == reflect.Ptr && rv.IsNil() {
+		return sp.Config.NullAs
+	}
+
+	switch {
 	case sp.Config.BoolAsInt && typ.IsBool():
 		switch cast.ToString(val) {
 		case "true", "1", "TRUE":
@@ -1170,15 +1181,39 @@ func (sp *StreamProcessor) CastToStringCSV(i int, val any, valType ...ColumnType
 		return sp.CastToString(val)
 		// return fmt.Sprintf("%v", val)
 	case typ.IsDate():
-		tVal, err := sp.CastToTime(val)
-		if err != nil {
-			return cast.ToString(val)
+		// Wrap in panic recovery for nil pointer issues
+		panicked := false
+		var tVal time.Time
+		var err error
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					g.Warn("Panic in CastToTime for date at row %d. Replaced with NULL. Panic: %v", i, r)
+					panicked = true
+				}
+			}()
+			tVal, err = sp.CastToTime(val)
+		}()
+		if panicked || err != nil {
+			return sp.Config.NullAs
 		}
 		return tVal.Format("2006-01-02")
 	case typ.IsDatetime():
-		tVal, err := sp.CastToTime(val)
-		if err != nil {
-			return cast.ToString(val)
+		// Wrap in panic recovery for nil pointer issues
+		panicked := false
+		var tVal time.Time
+		var err error
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					g.Warn("Panic in CastToTime for datetime at row %d. Replaced with NULL. Panic: %v", i, r)
+					panicked = true
+				}
+			}()
+			tVal, err = sp.CastToTime(val)
+		}()
+		if panicked || err != nil {
+			return sp.Config.NullAs
 		} else if sp.Config.DatetimeFormat != "" && strings.ToLower(sp.Config.DatetimeFormat) != "auto" {
 			return tVal.Format(sp.Config.DatetimeFormat)
 		} else if tVal.Location() == nil {
@@ -1202,6 +1237,8 @@ func (sp *StreamProcessor) CastToStringCSV(i int, val any, valType ...ColumnType
 			if !rv.IsValid() {
 				return sp.Config.NullAs
 			}
+			// Use the dereferenced value for conversion
+			val = rv.Interface()
 		}
 		// If after dereferencing we have an invalid value, return null
 		if !rv.IsValid() {
@@ -1354,6 +1391,11 @@ func (sp *StreamProcessor) CastToTime(i any) (t time.Time, err error) {
 		return
 	case time.Time:
 		return v, nil
+	case *time.Time:
+		if v == nil {
+			return
+		}
+		return *v, nil
 	case string:
 		return sp.ParseTime(i.(string))
 	default:

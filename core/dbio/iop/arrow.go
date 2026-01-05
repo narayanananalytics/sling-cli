@@ -580,10 +580,11 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	}
 
 	// Safe cast functions with panic recovery
+	// Note: We don't log the value in panic recovery because formatting it may cause another panic
 	safeToInt64 := func(v interface{}) int64 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToInt64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToInt64 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToInt64(v)
@@ -592,7 +593,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToInt32 := func(v interface{}) int32 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToInt32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToInt32 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToInt32(v)
@@ -601,7 +602,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToInt16 := func(v interface{}) int16 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToInt16 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToInt16 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToInt16(v)
@@ -610,7 +611,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToInt8 := func(v interface{}) int8 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToInt8 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToInt8 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToInt8(v)
@@ -619,7 +620,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToFloat64 := func(v interface{}) float64 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToFloat64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToFloat64 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToFloat64(v)
@@ -628,7 +629,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToFloat32 := func(v interface{}) float32 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToFloat32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToFloat32 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToFloat32(v)
@@ -637,7 +638,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToString := func(v interface{}) string {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToString for column %s. Using empty string. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToString for column %s. Using empty string. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToString(v)
@@ -646,7 +647,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToTimeE := func(v interface{}) time.Time {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToTimeE for column %s. Using zero time. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToTimeE for column %s. Using zero time. Panic: %v", col.Name, r)
 			}
 		}()
 		t, _ := cast.ToTimeE(v)
@@ -656,7 +657,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToBool := func(v interface{}) bool {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToBool for column %s. Using false. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToBool for column %s. Using false. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToBool(v)
@@ -665,7 +666,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToDuration := func(v interface{}) time.Duration {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToDuration for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToDuration for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToDuration(v)
@@ -674,7 +675,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToUint16 := func(v interface{}) uint16 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToUint16 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToUint16 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToUint16(v)
@@ -683,7 +684,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToUint32 := func(v interface{}) uint32 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToUint32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToUint32 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToUint32(v)
@@ -692,7 +693,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToUint64 := func(v interface{}) uint64 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToUint64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToUint64 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToUint64(v)
@@ -701,7 +702,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 	safeToUint8 := func(v interface{}) uint8 {
 		defer func() {
 			if r := recover(); r != nil {
-				g.Warn("Panic in cast.ToUint8 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+				g.Warn("Panic in cast.ToUint8 for column %s. Using 0. Panic: %v", col.Name, r)
 			}
 		}()
 		return cast.ToUint8(v)

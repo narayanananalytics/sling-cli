@@ -636,6 +636,7 @@ const (
 	FileTypeArrow     FileType = "arrow"
 	FileTypeAvro      FileType = "avro"
 	FileTypeSAS       FileType = "sas7bdat"
+	FileTypeQVD       FileType = "qvd"
 	FileTypeJsonLines FileType = "jsonlines"
 	FileTypeIceberg   FileType = "iceberg"
 	FileTypeDelta     FileType = "delta"
@@ -655,6 +656,7 @@ var AllFileType = []struct {
 	{FileTypeAvro, "FileTypeAvro"},
 	{FileTypeArrow, "FileTypeArrow"},
 	{FileTypeSAS, "FileTypeSAS"},
+	{FileTypeQVD, "FileTypeQVD"},
 	{FileTypeJsonLines, "FileTypeJsonLines"},
 	{FileTypeIceberg, "FileTypeIceberg"},
 	{FileTypeDelta, "FileTypeDelta"},
