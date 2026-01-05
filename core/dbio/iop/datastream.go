@@ -1830,6 +1830,27 @@ func (ds *Datastream) ConsumeSASReader(reader io.Reader) (err error) {
 	return ds.ConsumeSASReaderSeeker(file)
 }
 
+// ConsumeQVDReaderSeeker uses the provided reader to stream rows
+func (ds *Datastream) ConsumeQVDReaderSeeker(reader io.ReadSeeker) (err error) {
+	q, err := NewQvdStream(reader)
+	if err != nil {
+		return g.Error(err, "could create QVD stream")
+	}
+
+	ds.Columns = q.Columns()
+	ds.Inferred = ds.Columns.Sourced()
+	ds.it = ds.NewIterator(ds.Columns, q.nextFunc())
+	ds.it.IsCasted = true // QVD values are already in their final types
+	ds.SetFileURI()
+
+	err = ds.Start()
+	if err != nil {
+		return g.Error(err, "could start datastream")
+	}
+
+	return
+}
+
 // ConsumeSASReaderSeeker uses the provided reader to stream rows
 func (ds *Datastream) ConsumeExcelReaderSeeker(reader io.ReadSeeker, props map[string]string) (err error) {
 	data, err := NewExcelDataset(reader, props)

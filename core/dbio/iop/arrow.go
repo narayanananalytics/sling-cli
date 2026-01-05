@@ -5,6 +5,7 @@ import (
 	"io"
 	"math/big"
 	"os"
+	"reflect"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -557,32 +558,181 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		return
 	}
 
+	// Check for nil pointer (interface is not nil, but contains a nil pointer)
+	rv := reflect.ValueOf(val)
+	if rv.Kind() == reflect.Ptr && rv.IsNil() {
+		builder.AppendNull()
+		return
+	}
+	if rv.Kind() == reflect.Interface && !rv.IsNil() {
+		// Check the actual value inside the interface
+		elem := rv.Elem()
+		if elem.Kind() == reflect.Ptr && elem.IsNil() {
+			builder.AppendNull()
+			return
+		}
+	}
+
+	// Additional check: if the value is not valid using reflection, append null
+	if !rv.IsValid() {
+		builder.AppendNull()
+		return
+	}
+
+	// Safe cast functions with panic recovery
+	safeToInt64 := func(v interface{}) int64 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToInt64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToInt64(v)
+	}
+
+	safeToInt32 := func(v interface{}) int32 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToInt32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToInt32(v)
+	}
+
+	safeToInt16 := func(v interface{}) int16 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToInt16 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToInt16(v)
+	}
+
+	safeToInt8 := func(v interface{}) int8 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToInt8 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToInt8(v)
+	}
+
+	safeToFloat64 := func(v interface{}) float64 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToFloat64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToFloat64(v)
+	}
+
+	safeToFloat32 := func(v interface{}) float32 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToFloat32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToFloat32(v)
+	}
+
+	safeToString := func(v interface{}) string {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToString for column %s. Using empty string. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToString(v)
+	}
+
+	safeToTimeE := func(v interface{}) time.Time {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToTimeE for column %s. Using zero time. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		t, _ := cast.ToTimeE(v)
+		return t
+	}
+
+	safeToBool := func(v interface{}) bool {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToBool for column %s. Using false. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToBool(v)
+	}
+
+	safeToDuration := func(v interface{}) time.Duration {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToDuration for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToDuration(v)
+	}
+
+	safeToUint16 := func(v interface{}) uint16 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToUint16 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToUint16(v)
+	}
+
+	safeToUint32 := func(v interface{}) uint32 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToUint32 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToUint32(v)
+	}
+
+	safeToUint64 := func(v interface{}) uint64 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToUint64 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToUint64(v)
+	}
+
+	safeToUint8 := func(v interface{}) uint8 {
+		defer func() {
+			if r := recover(); r != nil {
+				g.Warn("Panic in cast.ToUint8 for column %s. Using 0. Value: %v, Panic: %v", col.Name, v, r)
+			}
+		}()
+		return cast.ToUint8(v)
+	}
+
 	switch b := builder.(type) {
 	case *array.BinaryBuilder:
-		b.Append([]byte(cast.ToString(val)))
+		b.Append([]byte(safeToString(val)))
 	case *array.BinaryDictionaryBuilder:
-		b.Append([]byte(cast.ToString(val)))
+		b.Append([]byte(safeToString(val)))
 	case *array.BinaryViewBuilder:
-		b.Append([]byte(cast.ToString(val)))
+		b.Append([]byte(safeToString(val)))
 	case *extensions.Bool8Builder:
-		b.Append(cast.ToBool(val))
+		b.Append(safeToBool(val))
 	case *array.BooleanBuilder:
-		b.Append(cast.ToBool(val))
+		b.Append(safeToBool(val))
 	case *array.Date32Builder:
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		days := int32(tVal.Unix() / 86400)
 		b.Append(arrow.Date32(days))
 	case *array.Date64Builder:
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		b.Append(arrow.Date64(tVal.UnixMilli()))
 	case *array.DayTimeIntervalBuilder:
 		// DayTimeInterval expects days and milliseconds
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		days := int32(tVal.Unix() / 86400)
 		millis := int32((tVal.Unix() % 86400) * 1000)
 		b.Append(arrow.DayTimeInterval{Days: days, Milliseconds: millis})
 	case *array.Decimal128Builder:
-		valStr := cast.ToString(val)
+		valStr := safeToString(val)
 		// Clean value (remove currency symbols, commas)
 		cleanValue := strings.ReplaceAll(strings.ReplaceAll(valStr, ",", ""), "$", "")
 
@@ -611,7 +761,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			b.AppendNull()
 		}
 	case *array.Decimal256Builder:
-		valStr := cast.ToString(val)
+		valStr := safeToString(val)
 		// Clean value (remove currency symbols, commas)
 		cleanValue := strings.ReplaceAll(strings.ReplaceAll(valStr, ",", ""), "$", "")
 
@@ -644,17 +794,17 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		// For now, append to the first child (string type)
 		b.Append(0)
 		child := b.Child(0).(*array.StringBuilder)
-		child.Append(cast.ToString(val))
+		child.Append(safeToString(val))
 	case *array.DurationBuilder:
 		// Duration in nanoseconds
-		durVal := cast.ToDuration(val)
+		durVal := safeToDuration(val)
 		b.Append(arrow.Duration(durVal.Nanoseconds()))
 	case *array.ExtensionBuilder:
 		// Extension types delegate to their storage type
 		// This is a generic handler - specific extensions may need custom logic
-		b.Builder.AppendValueFromString(cast.ToString(val))
+		b.Builder.AppendValueFromString(safeToString(val))
 	case *array.FixedSizeBinaryBuilder:
-		bytes := []byte(cast.ToString(val))
+		bytes := []byte(safeToString(val))
 		// Pad or truncate to match fixed size
 		fixedSize := b.Type().(*arrow.FixedSizeBinaryType).ByteWidth
 		if len(bytes) < fixedSize {
@@ -667,7 +817,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			b.Append(bytes[:fixedSize])
 		}
 	case *array.FixedSizeBinaryDictionaryBuilder:
-		bytes := []byte(cast.ToString(val))
+		bytes := []byte(safeToString(val))
 		// Pad or truncate to match fixed size
 		fixedSize := b.Type().(*arrow.FixedSizeBinaryType).ByteWidth
 		if len(bytes) < fixedSize {
@@ -689,31 +839,31 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			// Append the value to the value builder
 			// This assumes a string value builder
 			if sb, ok := valueBuilder.(*array.StringBuilder); ok {
-				sb.Append(cast.ToString(val))
+				sb.Append(safeToString(val))
 			} else {
 				valueBuilder.AppendNull()
 			}
 		}
 	case *array.Float16Builder:
-		b.Append(float16.New(cast.ToFloat32(val)))
+		b.Append(float16.New(safeToFloat32(val)))
 	case *array.Float32Builder:
-		b.Append(cast.ToFloat32(val))
+		b.Append(safeToFloat32(val))
 	case *array.Float64Builder:
-		b.Append(cast.ToFloat64(val))
+		b.Append(safeToFloat64(val))
 	case *array.Int16Builder:
-		b.Append(cast.ToInt16(val))
+		b.Append(safeToInt16(val))
 	case *array.Int32Builder:
-		b.Append(cast.ToInt32(val))
+		b.Append(safeToInt32(val))
 	case *array.Int64Builder:
-		b.Append(cast.ToInt64(val))
+		b.Append(safeToInt64(val))
 	case *array.Int8Builder:
-		b.Append(cast.ToInt8(val))
+		b.Append(safeToInt8(val))
 	case *array.LargeListBuilder:
 		// Handle as single-element list
 		b.Append(true)
 		valueBuilder := b.ValueBuilder()
 		if sb, ok := valueBuilder.(*array.StringBuilder); ok {
-			sb.Append(cast.ToString(val))
+			sb.Append(safeToString(val))
 		} else {
 			valueBuilder.AppendNull()
 		}
@@ -721,19 +871,19 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		// Handle as single-element list view
 		valueBuilder := b.ValueBuilder()
 		if sb, ok := valueBuilder.(*array.StringBuilder); ok {
-			sb.Append(cast.ToString(val))
+			sb.Append(safeToString(val))
 		} else {
 			valueBuilder.AppendNull()
 		}
 		b.Append(true)
 	case *array.LargeStringBuilder:
-		b.Append(cast.ToString(val))
+		b.Append(safeToString(val))
 	case *array.ListBuilder:
 		// Handle as single-element list
 		b.Append(true)
 		valueBuilder := b.ValueBuilder()
 		if sb, ok := valueBuilder.(*array.StringBuilder); ok {
-			sb.Append(cast.ToString(val))
+			sb.Append(safeToString(val))
 		} else {
 			valueBuilder.AppendNull()
 		}
@@ -741,7 +891,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		// Handle as single-element list view
 		valueBuilder := b.ValueBuilder()
 		if sb, ok := valueBuilder.(*array.StringBuilder); ok {
-			sb.Append(cast.ToString(val))
+			sb.Append(safeToString(val))
 		} else {
 			valueBuilder.AppendNull()
 		}
@@ -753,25 +903,25 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		keyBuilder := b.KeyBuilder()
 		itemBuilder := b.ItemBuilder()
 		if kb, ok := keyBuilder.(*array.StringBuilder); ok {
-			kb.Append(cast.ToString(val))
+			kb.Append(safeToString(val))
 		} else {
 			keyBuilder.AppendNull()
 		}
 		if ib, ok := itemBuilder.(*array.StringBuilder); ok {
-			ib.Append(cast.ToString(val))
+			ib.Append(safeToString(val))
 		} else {
 			itemBuilder.AppendNull()
 		}
 	case *array.MonthDayNanoIntervalBuilder:
 		// MonthDayNanoInterval expects months, days, and nanoseconds
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		// Simple approximation: use 0 months, convert to days and nanos
 		days := int32(tVal.Unix() / 86400)
 		nanos := int64((tVal.Unix() % 86400) * 1e9)
 		b.Append(arrow.MonthDayNanoInterval{Months: 0, Days: days, Nanoseconds: nanos})
 	case *array.MonthIntervalBuilder:
 		// Convert to months (approximate)
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		months := int32(tVal.Unix() / (86400 * 30))
 		b.Append(arrow.MonthInterval(months))
 	case *array.NullBuilder:
@@ -790,14 +940,14 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		b.Append(0)
 		child := b.Child(0)
 		if sb, ok := child.(*array.StringBuilder); ok {
-			sb.Append(cast.ToString(val))
+			sb.Append(safeToString(val))
 		} else {
 			child.AppendNull()
 		}
 	case *array.StringBuilder:
-		b.Append(cast.ToString(val))
+		b.Append(safeToString(val))
 	case *array.StringViewBuilder:
-		b.Append(cast.ToString(val))
+		b.Append(safeToString(val))
 	case *array.StructBuilder:
 		// Struct builder needs to append to each field
 		// For simplicity, convert value to string and append to all string fields
@@ -805,13 +955,13 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 		for i := 0; i < b.NumField(); i++ {
 			fieldBuilder := b.FieldBuilder(i)
 			if sb, ok := fieldBuilder.(*array.StringBuilder); ok {
-				sb.Append(cast.ToString(val))
+				sb.Append(safeToString(val))
 			} else {
 				fieldBuilder.AppendNull()
 			}
 		}
 	case *array.Time32Builder:
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		// Time32 can be seconds or milliseconds since midnight
 		dt := b.Type().(*arrow.Time32Type)
 		if dt.Unit == arrow.Second {
@@ -822,7 +972,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			b.Append(arrow.Time32(millis))
 		}
 	case *array.Time64Builder:
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		// Time64 can be microseconds or nanoseconds since midnight
 		dt := b.Type().(*arrow.Time64Type)
 		if dt.Unit == arrow.Microsecond {
@@ -833,7 +983,7 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			b.Append(arrow.Time64(nanos))
 		}
 	case *array.TimestampBuilder:
-		tVal, _ := cast.ToTimeE(val)
+		tVal := safeToTimeE(val)
 		switch col.Metadata["timeUnit"] {
 		case "s":
 			b.Append(arrow.Timestamp(tVal.Unix()))
@@ -847,16 +997,16 @@ func AppendToBuilder(builder array.Builder, col *Column, val interface{}) {
 			b.Append(arrow.Timestamp(tVal.UnixMicro())) // iceberg does not support nano, micro as default
 		}
 	case *array.Uint16Builder:
-		b.Append(cast.ToUint16(val))
+		b.Append(safeToUint16(val))
 	case *array.Uint32Builder:
-		b.Append(cast.ToUint32(val))
+		b.Append(safeToUint32(val))
 	case *array.Uint64Builder:
-		b.Append(cast.ToUint64(val))
+		b.Append(safeToUint64(val))
 	case *array.Uint8Builder:
-		b.Append(cast.ToUint8(val))
+		b.Append(safeToUint8(val))
 	case *extensions.UUIDBuilder:
 		// UUID builder expects a 16-byte array
-		uuidStr := cast.ToString(val)
+		uuidStr := safeToString(val)
 		// Remove hyphens from UUID string
 		uuidStr = strings.ReplaceAll(uuidStr, "-", "")
 		if len(uuidStr) == 32 {

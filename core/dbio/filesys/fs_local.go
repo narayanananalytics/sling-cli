@@ -181,6 +181,8 @@ func (fs *LocalFileSysClient) GetDatastream(uri string, cfg ...iop.FileStreamCon
 			err = ds.ConsumeSASReaderSeeker(file)
 		case dbio.FileTypeExcel:
 			err = ds.ConsumeExcelReaderSeeker(file, fs.properties)
+		case dbio.FileTypeQVD:
+			err = ds.ConsumeQVDReaderSeeker(file)
 		case dbio.FileTypeCsv:
 			err = ds.ConsumeCsvReader(bufio.NewReader(file))
 		default:

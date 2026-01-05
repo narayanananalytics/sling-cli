@@ -1110,7 +1110,21 @@ func (sp *StreamProcessor) CastToStringE(val any) (valString string, err error) 
 		}
 		valString = string(sBytes)
 	default:
-		valString, err = cast.ToStringE(v)
+		// Use recover to catch any panics from cast.ToStringE
+		panicked := false
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					g.Warn("Panic in CastToStringE. Replaced with NULL. Panic: %v", r)
+					panicked = true
+				}
+			}()
+			valString, err = cast.ToStringE(v)
+		}()
+
+		if panicked {
+			return sp.Config.NullAs, nil
+		}
 		if err != nil {
 			return "", g.Error(err, "could not cast to string: %#v", v)
 		}
@@ -1133,6 +1147,9 @@ func (sp *StreamProcessor) CastToStringCSV(i int, val any, valType ...ColumnType
 	if len(valType) > 0 {
 		typ = valType[0]
 	}
+
+	// Store typ for use in panic recovery
+	columnType := typ
 
 	switch {
 	case val == nil:
@@ -1171,6 +1188,43 @@ func (sp *StreamProcessor) CastToStringCSV(i int, val any, valType ...ColumnType
 	case typ.IsBinary() && g.In(sp.Config.TargetType, dbio.TypeDbSnowflake, dbio.TypeDbBigQuery):
 		return Transforms.BinaryToHex(cast.ToString(val))
 	default:
+		if val == nil {
+			return sp.Config.NullAs
+		}
+		// Handle nil pointers wrapped in interfaces
+		rv := reflect.ValueOf(val)
+		if rv.Kind() == reflect.Ptr {
+			if rv.IsNil() {
+				return sp.Config.NullAs
+			}
+			// Dereference pointer and check if underlying value is valid
+			rv = rv.Elem()
+			if !rv.IsValid() {
+				return sp.Config.NullAs
+			}
+		}
+		// If after dereferencing we have an invalid value, return null
+		if !rv.IsValid() {
+			return sp.Config.NullAs
+		}
+
+		// Use recover to catch any panics from cast.ToString
+		panicked := false
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					// Log row number and column type for debugging
+					g.Warn("Panic in CastToStringCSV at row %d, column type '%s'. Replaced with NULL. Panic: %v", i, columnType, r)
+					panicked = true
+				}
+			}()
+			_ = cast.ToString(val) // Try to convert
+		}()
+
+		if panicked {
+			return sp.Config.NullAs
+		}
+
 		strVal := cast.ToString(val)
 		if !utf8.ValidString(strVal) {
 			// Replace invalid chars with Unicode replacement character
